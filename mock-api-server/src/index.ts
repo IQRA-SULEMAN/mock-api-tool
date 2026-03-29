@@ -15,8 +15,9 @@ const app = express();
 const PORT = 3000;
 
 app.use(cors({
-  origin: 'http://localhost:3001',
+  origin: '*',
 }));
+
 app.use(express.json());
 
 // -------------------------------------------------------------------

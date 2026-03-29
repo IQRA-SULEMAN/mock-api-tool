@@ -27,7 +27,7 @@ interface Mock {
 }
 
 // The URL of your backend server
-const API_BASE = 'http://localhost:3000';
+const API_BASE = 'https://mock-api-tool-production.up.railway.app';
 
 // Color coding for HTTP methods — just like real API tools do it
 function MethodBadge({ method }: { method: string }) {
