@@ -1,0 +1,18 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Mock {
+  id            Int      @id @default(autoincrement())
+  path          String
+  method        String   @default("GET")
+  statusCode    Int      @default(200)
+  responseBody  Json     @default("{}")
+  headers       Json     @default("{}")
+  delay         Int      @default(0)
+  createdAt     DateTime @default(now())
+}
