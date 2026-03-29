@@ -3,8 +3,6 @@
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 
-// We load Monaco Editor dynamically because it only works in the browser,
-// not during server-side rendering
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
@@ -14,7 +12,6 @@ const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ),
 });
 
-// This defines the shape of a Mock object
 interface Mock {
   id: number;
   path: string;
@@ -26,10 +23,30 @@ interface Mock {
   created_at: string;
 }
 
-// The URL of your backend server
 const API_BASE = 'https://mock-api-tool-production.up.railway.app';
 
-// Color coding for HTTP methods — just like real API tools do it
+// Quick status presets — the core of error simulation feature
+const STATUS_PRESETS = [
+  { code: 200, label: '200 OK', color: 'bg-green-600', description: 'Success' },
+  { code: 201, label: '201 Created', color: 'bg-green-700', description: 'Created' },
+  { code: 400, label: '400 Bad Request', color: 'bg-yellow-600', description: 'Bad Request' },
+  { code: 401, label: '401 Unauthorized', color: 'bg-orange-600', description: 'Unauthorized' },
+  { code: 403, label: '403 Forbidden', color: 'bg-orange-700', description: 'Forbidden' },
+  { code: 404, label: '404 Not Found', color: 'bg-red-500', description: 'Not Found' },
+  { code: 500, label: '500 Server Error', color: 'bg-red-700', description: 'Server Error' },
+];
+
+// Response body templates for each status code
+const RESPONSE_TEMPLATES: Record<number, string> = {
+  200: JSON.stringify({ success: true, data: {} }, null, 2),
+  201: JSON.stringify({ success: true, message: 'Resource created successfully' }, null, 2),
+  400: JSON.stringify({ success: false, error: 'Bad Request', message: 'Invalid input provided' }, null, 2),
+  401: JSON.stringify({ success: false, error: 'Unauthorized', message: 'Authentication required' }, null, 2),
+  403: JSON.stringify({ success: false, error: 'Forbidden', message: 'You do not have permission' }, null, 2),
+  404: JSON.stringify({ success: false, error: 'Not Found', message: 'The requested resource was not found' }, null, 2),
+  500: JSON.stringify({ success: false, error: 'Internal Server Error', message: 'Something went wrong on the server' }, null, 2),
+};
+
 function MethodBadge({ method }: { method: string }) {
   const colors: Record<string, string> = {
     GET: 'bg-green-500',
@@ -38,21 +55,19 @@ function MethodBadge({ method }: { method: string }) {
     PATCH: 'bg-orange-500',
     DELETE: 'bg-red-500',
   };
-
   return (
-    <span
-      className={`${colors[method] ?? 'bg-gray-500'} text-white text-xs font-bold px-2 py-1 rounded`}
-    >
+    <span className={`${colors[method] ?? 'bg-gray-500'} text-white text-xs font-bold px-2 py-1 rounded`}>
       {method}
     </span>
   );
 }
 
-export default function Dashboard() {
-  // --- STATE ---
-  // State is like a variable that, when changed, automatically
-  // updates what's shown on screen
+function StatusBadge({ code }: { code: number }) {
+  const color = code >= 500 ? 'text-red-400' : code >= 400 ? 'text-orange-400' : code >= 300 ? 'text-yellow-400' : 'text-green-400';
+  return <span className={`font-mono font-bold ${color}`}>{code}</span>;
+}
 
+export default function Dashboard() {
   const [mocks, setMocks] = useState<Mock[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -63,12 +78,11 @@ export default function Dashboard() {
   // Form fields
   const [path, setPath] = useState('/');
   const [method, setMethod] = useState('GET');
-  const [statusCode, setStatusCode] = useState('200');
+  const [statusCode, setStatusCode] = useState(200);
   const [delay, setDelay] = useState('0');
-  const [responseBody, setResponseBody] = useState('{\n  \n}');
+  const [responseBody, setResponseBody] = useState(RESPONSE_TEMPLATES[200]);
   const [jsonError, setJsonError] = useState('');
 
-  // --- FETCH ALL MOCKS ---
   async function fetchMocks() {
     try {
       setLoading(true);
@@ -77,21 +91,18 @@ export default function Dashboard() {
       setMocks(data);
       setError('');
     } catch {
-      setError('Could not connect to backend. Is your server running on port 3000?');
+      setError('Could not connect to backend. Is your server running?');
     } finally {
       setLoading(false);
     }
   }
 
-  // Fetch mocks when the page first loads
   useEffect(() => {
     fetchMocks();
   }, []);
 
-  // --- DELETE A MOCK ---
   async function deleteMock(id: number) {
     if (!confirm('Are you sure you want to delete this mock?')) return;
-
     try {
       await fetch(`${API_BASE}/api/mocks/${id}`, { method: 'DELETE' });
       setSuccessMessage('Mock deleted successfully!');
@@ -102,9 +113,14 @@ export default function Dashboard() {
     }
   }
 
-  // --- CREATE A MOCK ---
+  // When user clicks a status preset, update both the
+  // status code AND auto-fill the response body template
+  function handleStatusPreset(code: number) {
+    setStatusCode(code);
+    setResponseBody(RESPONSE_TEMPLATES[code] ?? JSON.stringify({ status: code }, null, 2));
+  }
+
   async function createMock() {
-    // Validate the JSON in the editor before submitting
     try {
       JSON.parse(responseBody);
       setJsonError('');
@@ -114,7 +130,6 @@ export default function Dashboard() {
     }
 
     setSubmitting(true);
-
     try {
       const res = await fetch(`${API_BASE}/api/mocks`, {
         method: 'POST',
@@ -122,7 +137,7 @@ export default function Dashboard() {
         body: JSON.stringify({
           path,
           method,
-          statusCode: parseInt(statusCode),
+          statusCode,
           responseBody: JSON.parse(responseBody),
           delay: parseInt(delay),
         }),
@@ -134,12 +149,11 @@ export default function Dashboard() {
         return;
       }
 
-      // Reset form and refresh list
       setPath('/');
       setMethod('GET');
-      setStatusCode('200');
+      setStatusCode(200);
       setDelay('0');
-      setResponseBody('{\n  \n}');
+      setResponseBody(RESPONSE_TEMPLATES[200]);
       setShowForm(false);
       setSuccessMessage('Mock created successfully!');
       setTimeout(() => setSuccessMessage(''), 3000);
@@ -151,7 +165,6 @@ export default function Dashboard() {
     }
   }
 
-  // --- RENDER ---
   return (
     <div className="min-h-screen bg-gray-950 text-gray-100">
       {/* HEADER */}
@@ -159,9 +172,7 @@ export default function Dashboard() {
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div>
             <h1 className="text-xl font-bold text-white">🧪 Mock API Server</h1>
-            <p className="text-gray-400 text-sm mt-0.5">
-              Manage your fake API endpoints
-            </p>
+            <p className="text-gray-400 text-sm mt-0.5">Manage your fake API endpoints</p>
           </div>
           <button
             onClick={() => setShowForm(!showForm)}
@@ -174,14 +185,12 @@ export default function Dashboard() {
 
       <main className="max-w-6xl mx-auto px-6 py-8 space-y-6">
 
-        {/* SUCCESS MESSAGE */}
         {successMessage && (
           <div className="bg-green-900 border border-green-700 text-green-300 px-4 py-3 rounded">
             ✓ {successMessage}
           </div>
         )}
 
-        {/* ERROR MESSAGE */}
         {error && (
           <div className="bg-red-900 border border-red-700 text-red-300 px-4 py-3 rounded">
             ⚠ {error}
@@ -190,7 +199,7 @@ export default function Dashboard() {
 
         {/* CREATE MOCK FORM */}
         {showForm && (
-          <div className="bg-gray-900 border border-gray-700 rounded-lg p-6 space-y-4">
+          <div className="bg-gray-900 border border-gray-700 rounded-lg p-6 space-y-5">
             <h2 className="text-lg font-semibold text-white">Create New Mock</h2>
 
             {/* Method + Path */}
@@ -204,7 +213,6 @@ export default function Dashboard() {
                   <option key={m}>{m}</option>
                 ))}
               </select>
-
               <input
                 type="text"
                 value={path}
@@ -214,36 +222,51 @@ export default function Dashboard() {
               />
             </div>
 
-            {/* Status Code + Delay */}
-            <div className="flex gap-3">
-              <div className="flex-1">
-                <label className="block text-gray-400 text-xs mb-1">
-                  Status Code
-                </label>
-                <input
-                  type="number"
-                  value={statusCode}
-                  onChange={(e) => setStatusCode(e.target.value)}
-                  className="w-full bg-gray-800 border border-gray-600 text-white rounded px-3 py-2 text-sm"
-                />
+            {/* ERROR SIMULATION — STATUS PRESETS */}
+            <div>
+              <label className="block text-gray-400 text-xs mb-2">
+                Status Code — click a preset or type your own
+              </label>
+
+              {/* Preset buttons */}
+              <div className="flex flex-wrap gap-2 mb-3">
+                {STATUS_PRESETS.map((preset) => (
+                  <button
+                    key={preset.code}
+                    onClick={() => handleStatusPreset(preset.code)}
+                    className={`${preset.color} ${statusCode === preset.code ? 'ring-2 ring-white' : 'opacity-70 hover:opacity-100'} text-white text-xs font-bold px-3 py-1.5 rounded transition-all`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
               </div>
-              <div className="flex-1">
-                <label className="block text-gray-400 text-xs mb-1">
-                  Delay (milliseconds)
-                </label>
-                <input
-                  type="number"
-                  value={delay}
-                  onChange={(e) => setDelay(e.target.value)}
-                  className="w-full bg-gray-800 border border-gray-600 text-white rounded px-3 py-2 text-sm"
-                />
-              </div>
+
+              {/* Manual input */}
+              <input
+                type="number"
+                value={statusCode}
+                onChange={(e) => setStatusCode(parseInt(e.target.value))}
+                className="w-32 bg-gray-800 border border-gray-600 text-white rounded px-3 py-2 text-sm"
+              />
+            </div>
+
+            {/* Delay */}
+            <div>
+              <label className="block text-gray-400 text-xs mb-1">
+                Delay (milliseconds) — 0 = instant, 3000 = 3 seconds
+              </label>
+              <input
+                type="number"
+                value={delay}
+                onChange={(e) => setDelay(e.target.value)}
+                className="w-32 bg-gray-800 border border-gray-600 text-white rounded px-3 py-2 text-sm"
+              />
             </div>
 
             {/* JSON Editor */}
             <div>
               <label className="block text-gray-400 text-xs mb-1">
-                Response Body (JSON)
+                Response Body (JSON) — auto-filled based on status code
               </label>
               <div className="border border-gray-600 rounded overflow-hidden">
                 <MonacoEditor
@@ -266,7 +289,6 @@ export default function Dashboard() {
               )}
             </div>
 
-            {/* Submit Button */}
             <button
               onClick={createMock}
               disabled={submitting}
@@ -289,9 +311,7 @@ export default function Dashboard() {
           </div>
 
           {loading ? (
-            <div className="px-6 py-12 text-center text-gray-400">
-              Loading mocks...
-            </div>
+            <div className="px-6 py-12 text-center text-gray-400">Loading mocks...</div>
           ) : mocks.length === 0 ? (
             <div className="px-6 py-12 text-center text-gray-400">
               No mocks yet. Click <strong>+ New Mock</strong> to create one.
@@ -314,11 +334,9 @@ export default function Dashboard() {
                     <td className="px-6 py-4">
                       <MethodBadge method={mock.method} />
                     </td>
-                    <td className="px-6 py-4 font-mono text-blue-400">
-                      {mock.path}
-                    </td>
-                    <td className="px-6 py-4 text-gray-300">
-                      {mock.status_code}
+                    <td className="px-6 py-4 font-mono text-blue-400">{mock.path}</td>
+                    <td className="px-6 py-4">
+                      <StatusBadge code={mock.status_code} />
                     </td>
                     <td className="px-6 py-4 text-gray-300">
                       {mock.delay > 0 ? `${mock.delay}ms` : '—'}
