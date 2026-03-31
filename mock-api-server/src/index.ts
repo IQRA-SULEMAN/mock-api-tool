@@ -60,6 +60,26 @@ async function seedTestMock() {
 // -------------------------------------------------------------------
 // MANAGEMENT API ROUTES
 // -------------------------------------------------------------------
+// Welcome route — shown when someone visits the root URL
+app.get('/', (req: Request, res: Response) => {
+  res.json({
+    name: '🧪 Mock API Server',
+    status: 'running',
+    version: '1.0.0',
+    description: 'A developer tool for creating fake API endpoints',
+    links: {
+      dashboard: 'https://mock-api-tool.vercel.app',
+      all_mocks: '/api/mocks',
+      docs: 'https://github.com/IQRA-SULEMAN/mock-api-tool',
+    },
+    usage: {
+      list_mocks: 'GET /api/mocks',
+      create_mock: 'POST /api/mocks',
+      delete_mock: 'DELETE /api/mocks/:id',
+    },
+    example: 'Try GET /test → returns { hello: world }',
+  });
+});
 
 // GET /api/mocks — list all mocks
 app.get('/api/mocks', async (req: Request, res: Response) => {
